@@ -8,6 +8,7 @@ import 'package:gym_app/features/routine_detail/presentation/widgets/exercise_li
 import 'package:gym_app/features/routine_detail/presentation/widgets/exercise_section.dart';
 import 'package:gym_app/features/routine_detail/presentation/widgets/routine_timer_card.dart';
 import 'package:gym_app/features/workout_state/providers/workout_state_provider.dart';
+import 'package:gym_app/features/timer_state/providers/rest_timer_provider.dart';
 
 class RoutineDetailPage extends ConsumerWidget {
   final Routine routine;
@@ -26,7 +27,12 @@ class RoutineDetailPage extends ConsumerWidget {
     return '${draft.sets} x ${draft.repsMin}-${draft.repsMax} reps';
   }
 
-  Future<void> _handleRoutineCompleted(BuildContext context) async {
+  Future<void> _handleRoutineCompleted(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    ref.read(restTimerProvider.notifier).reset();
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -107,6 +113,7 @@ class RoutineDetailPage extends ConsumerWidget {
                                         if (completed && context.mounted) {
                                           await _handleRoutineCompleted(
                                             context,
+                                            ref,
                                           );
                                         }
                                       },

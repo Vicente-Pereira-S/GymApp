@@ -24,6 +24,9 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
   late final TextEditingController _noteController;
   late final FocusNode _noteFocusNode;
 
+  late String _savedNote;
+  bool _hasUnsavedNoteChanges = false;
+
   @override
   void initState() {
     super.initState();
@@ -41,10 +44,25 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
     _noteController = TextEditingController(text: draft.permanentNote);
     _noteFocusNode = FocusNode();
 
+    _savedNote = draft.permanentNote.trim();
+
     _setsController.addListener(_saveNumericDraft);
     _repsMinController.addListener(_saveNumericDraft);
     _repsMaxController.addListener(_saveNumericDraft);
     _weightController.addListener(_saveNumericDraft);
+    _noteController.addListener(_checkUnsavedNoteChanges);
+  }
+
+  void _checkUnsavedNoteChanges() {
+    final bool hasChanges = _noteController.text.trim() != _savedNote;
+
+    if (hasChanges == _hasUnsavedNoteChanges) {
+      return;
+    }
+
+    setState(() {
+      _hasUnsavedNoteChanges = hasChanges;
+    });
   }
 
   void _saveNumericDraft() {
@@ -79,16 +97,23 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
   }
 
   Future<void> _saveNote() async {
+    final String trimmedNote = _noteController.text.trim();
+
     await ref
         .read(workoutStateProvider.notifier)
         .updateExerciseDraft(
           exercise: widget.exercise,
-          permanentNote: _noteController.text.trim(),
+          permanentNote: trimmedNote,
         );
 
     if (!mounted) {
       return;
     }
+
+    setState(() {
+      _savedNote = trimmedNote;
+      _hasUnsavedNoteChanges = false;
+    });
 
     FocusScope.of(context).unfocus();
 
@@ -103,6 +128,7 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
     _repsMinController.removeListener(_saveNumericDraft);
     _repsMaxController.removeListener(_saveNumericDraft);
     _weightController.removeListener(_saveNumericDraft);
+    _noteController.removeListener(_checkUnsavedNoteChanges);
 
     _setsController.dispose();
     _repsMinController.dispose();
@@ -146,6 +172,7 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
                 controller: _noteController,
                 onSave: _saveNote,
                 focusNode: _noteFocusNode,
+                hasUnsavedChanges: _hasUnsavedNoteChanges,
               ),
               const SizedBox(height: 16),
               WeightHistoryChart(entries: weightHistory),

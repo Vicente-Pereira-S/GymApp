@@ -14,6 +14,17 @@ class PredefinedRoutines {
       cycleOrder: 0,
       exercises: [
         Exercise(
+          id: 'push_1_ex_1',
+          routineId: 'push_1',
+          name: 'Press banca inclinada con barra',
+          assetPath: '',
+          permanentNote: '',
+          defaultSets: 3,
+          defaultRepsMin: 10,
+          defaultRepsMax: 12,
+          orderIndex: 0,
+        ),
+        Exercise(
           id: 'push_1_ex_2',
           routineId: 'push_1',
           name: 'Press banca plana con barra',
@@ -23,17 +34,6 @@ class PredefinedRoutines {
           defaultRepsMin: 6,
           defaultRepsMax: 10,
           orderIndex: 1,
-        ),
-        Exercise(
-          id: 'push_1_ex_1',
-          routineId: 'push_1',
-          name: 'Press horizontal en máquina',
-          assetPath: '',
-          permanentNote: '',
-          defaultSets: 3,
-          defaultRepsMin: 10,
-          defaultRepsMax: 12,
-          orderIndex: 0,
         ),
         Exercise(
           id: 'push_1_ex_3',

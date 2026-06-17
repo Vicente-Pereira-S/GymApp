@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:gym_app/app/theme/app_colors.dart';
 
-class PermanentNoteField extends StatelessWidget {
+class PermanentNoteField extends StatefulWidget {
   final TextEditingController controller;
   final VoidCallback onSave;
   final FocusNode focusNode;
+  final bool hasUnsavedChanges;
   final int maxLength;
 
   const PermanentNoteField({
@@ -12,11 +13,63 @@ class PermanentNoteField extends StatelessWidget {
     required this.controller,
     required this.onSave,
     required this.focusNode,
+    required this.hasUnsavedChanges,
     this.maxLength = 255,
   });
 
   @override
+  State<PermanentNoteField> createState() => _PermanentNoteFieldState();
+}
+
+class _PermanentNoteFieldState extends State<PermanentNoteField> {
+  bool _didAutoScrollForCurrentFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focusNode.addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    if (!widget.focusNode.hasFocus) {
+      _didAutoScrollForCurrentFocus = false;
+    }
+  }
+
+  void _scrollIntoViewOnce(BuildContext textFieldContext) {
+    if (_didAutoScrollForCurrentFocus) {
+      return;
+    }
+
+    _didAutoScrollForCurrentFocus = true;
+
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (!textFieldContext.mounted) {
+        return;
+      }
+
+      Scrollable.ensureVisible(
+        textFieldContext,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode.removeListener(_handleFocusChange);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final Color buttonBackgroundColor = widget.hasUnsavedChanges
+        ? AppColors.timerYellow
+        : AppColors.accent;
+
+    final String buttonText = widget.hasUnsavedChanges ? 'Save note' : 'Saved';
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
@@ -26,7 +79,7 @@ class PermanentNoteField extends StatelessWidget {
         border: Border.all(color: AppColors.border),
       ),
       child: ValueListenableBuilder<TextEditingValue>(
-        valueListenable: controller,
+        valueListenable: widget.controller,
         builder: (context, value, _) {
           final int currentLength = value.text.length;
 
@@ -45,21 +98,13 @@ class PermanentNoteField extends StatelessWidget {
               Builder(
                 builder: (textFieldContext) {
                   return TextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    maxLength: maxLength,
+                    controller: widget.controller,
+                    focusNode: widget.focusNode,
+                    maxLength: widget.maxLength,
                     minLines: 3,
                     maxLines: 5,
                     onTap: () {
-                      Future.delayed(const Duration(milliseconds: 300), () {
-                        if (textFieldContext.mounted) {
-                          Scrollable.ensureVisible(
-                            textFieldContext,
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOut,
-                          );
-                        }
-                      });
+                      _scrollIntoViewOnce(textFieldContext);
                     },
                     style: const TextStyle(color: AppColors.textPrimary),
                     decoration: InputDecoration(
@@ -92,10 +137,23 @@ class PermanentNoteField extends StatelessWidget {
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: onSave,
-                  child: const Text(
-                    'Save note',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  onPressed: widget.hasUnsavedChanges ? widget.onSave : null,
+                  style: ElevatedButton.styleFrom(
+                    elevation: 0,
+                    backgroundColor: buttonBackgroundColor,
+                    foregroundColor: Colors.black,
+                    disabledBackgroundColor: AppColors.completed,
+                    disabledForegroundColor: AppColors.textSecondary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    buttonText,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -103,7 +161,7 @@ class PermanentNoteField extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: Text(
-                  '$currentLength / $maxLength',
+                  '$currentLength / ${widget.maxLength}',
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,

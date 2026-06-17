@@ -84,6 +84,7 @@ class ExerciseInputsRow extends StatelessWidget {
                   controller: weightController,
                   label: 'Weight',
                   suffix: 'Kg',
+                  selectAllOnFocus: true,
                 ),
               ),
             ],
@@ -135,21 +136,63 @@ class _NumberInput extends StatelessWidget {
   }
 }
 
-class _DecimalInput extends StatelessWidget {
+class _DecimalInput extends StatefulWidget {
   final TextEditingController controller;
   final String label;
   final String suffix;
+  final bool selectAllOnFocus;
 
   const _DecimalInput({
     required this.controller,
     required this.label,
     required this.suffix,
+    this.selectAllOnFocus = false,
   });
+
+  @override
+  State<_DecimalInput> createState() => _DecimalInputState();
+}
+
+class _DecimalInputState extends State<_DecimalInput> {
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _focusNode = FocusNode();
+    _focusNode.addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    if (!_focusNode.hasFocus || !widget.selectAllOnFocus) {
+      return;
+    }
+
+    final String text = widget.controller.text;
+
+    if (text.isEmpty) {
+      return;
+    }
+
+    widget.controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: text.length,
+    );
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return TextField(
-      controller: controller,
+      controller: widget.controller,
+      focusNode: _focusNode,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textAlign: TextAlign.center,
       style: const TextStyle(
@@ -162,8 +205,8 @@ class _DecimalInput extends StatelessWidget {
           horizontal: 10,
           vertical: 14,
         ),
-        labelText: label,
-        suffixText: suffix,
+        labelText: widget.label,
+        suffixText: widget.suffix,
         suffixStyle: const TextStyle(
           color: AppColors.textSecondary,
           fontWeight: FontWeight.w700,
