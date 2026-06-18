@@ -8,6 +8,7 @@ import 'package:gym_app/features/home/presentation/widgets/routine_card.dart';
 import 'package:gym_app/features/home/presentation/widgets/two_week_calendar.dart';
 import 'package:gym_app/features/routine_detail/presentation/pages/routine_detail_page.dart';
 import 'package:gym_app/features/workout_state/providers/workout_state_provider.dart';
+import 'package:gym_app/features/data_management/presentation/pages/data_management_page.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -26,7 +27,28 @@ class HomePage extends ConsumerWidget {
         .getCompletedCalendarDays();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Gym App')),
+      appBar: AppBar(
+        title: const Text('Gym App'),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'data_management') {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const DataManagementPage()),
+                );
+              }
+            },
+            itemBuilder: (context) {
+              return const [
+                PopupMenuItem(
+                  value: 'data_management',
+                  child: Text('Export / Import Data'),
+                ),
+              ];
+            },
+          ),
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),

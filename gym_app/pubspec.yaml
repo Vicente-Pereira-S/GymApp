@@ -19,12 +19,16 @@ dependencies:
   fl_chart: ^1.1.1
   timezone: ^0.10.1
   flutter_timezone: ^5.0.2
+  path_provider: ^2.1.6
+  share_plus: ^11.1.0
+  file_picker: ^10.3.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
@@ -32,3 +36,10 @@ flutter:
   assets:
     - assets/icons/exercises/
     - assets/icons/app/
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/app_icon.png"
+  adaptive_icon_background: "#111318"
+  adaptive_icon_foreground: "assets/app_icon.png"
