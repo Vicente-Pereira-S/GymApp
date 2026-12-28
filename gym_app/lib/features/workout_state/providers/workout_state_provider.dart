@@ -14,18 +14,52 @@ final workoutStateProvider =
     );
 
 class WorkoutStateNotifier extends StateNotifier<WorkoutState> {
-  WorkoutStateNotifier() : super(_loadInitialState());
+  /// Checks left untouched for longer than this belong to an old workout.
+  static const Duration sessionTimeout = Duration(hours: 12);
 
-  static WorkoutState _loadInitialState() {
+  final DateTime Function() _now;
+
+  WorkoutStateNotifier({DateTime Function() now = DateTime.now})
+    : _now = now,
+      super(_loadInitialState(now()));
+
+  static WorkoutState _loadInitialState(DateTime now) {
     final dynamic rawData = LocalStorageService.read(
       AppStorageKeys.workoutState,
     );
 
     if (rawData is Map) {
-      return WorkoutState.fromMap(rawData);
+      return _withoutStaleSession(WorkoutState.fromMap(rawData), now);
     }
 
     return WorkoutState.initial();
+  }
+
+  static WorkoutState _withoutStaleSession(WorkoutState state, DateTime now) {
+    final DateTime? updatedAt = state.sessionUpdatedAt;
+
+    if (state.completedExerciseIdsByRoutine.isEmpty ||
+        (updatedAt != null && now.difference(updatedAt) <= sessionTimeout)) {
+      return state;
+    }
+
+    return state.copyWith(completedExerciseIdsByRoutine: {});
+  }
+
+  /// Replaces the in-memory state with what is stored, e.g. after an import.
+  void reload() {
+    state = _loadInitialState(_now());
+  }
+
+  Future<void> discardStaleSession() async {
+    final WorkoutState updated = _withoutStaleSession(state, _now());
+
+    if (identical(updated, state)) {
+      return;
+    }
+
+    state = updated;
+    await _persistState();
   }
 
   Future<void> _persistState() async {
@@ -79,11 +113,11 @@ class WorkoutStateNotifier extends StateNotifier<WorkoutState> {
         .toList();
   }
 
-  void setExerciseCompleted({
+  Future<void> setExerciseCompleted({
     required String routineId,
     required String exerciseId,
     required bool isCompleted,
-  }) {
+  }) async {
     final Map<String, Set<String>> updatedMap = {
       ...state.completedExerciseIdsByRoutine,
     };
@@ -98,7 +132,12 @@ class WorkoutStateNotifier extends StateNotifier<WorkoutState> {
 
     updatedMap[routineId] = currentSet;
 
-    state = state.copyWith(completedExerciseIdsByRoutine: updatedMap);
+    state = state.copyWith(
+      completedExerciseIdsByRoutine: updatedMap,
+      sessionUpdatedAt: _now(),
+    );
+
+    await _persistState();
   }
 
   Future<void> updateExerciseDraft({
@@ -108,6 +147,7 @@ class WorkoutStateNotifier extends StateNotifier<WorkoutState> {
     int? repsMax,
     double? weightKg,
     String? permanentNote,
+    bool clearWeight = false,
   }) async {
     final ExerciseDraftData current = getDraftForExercise(exercise);
 
@@ -119,6 +159,7 @@ class WorkoutStateNotifier extends StateNotifier<WorkoutState> {
         repsMax: repsMax,
         weightKg: weightKg,
         permanentNote: permanentNote,
+        clearWeight: clearWeight,
       ),
     };
 
@@ -132,81 +173,72 @@ class WorkoutStateNotifier extends StateNotifier<WorkoutState> {
         state.completedExerciseIdsByRoutine[routine.id] ?? <String>{};
 
     return routine.exercises.isNotEmpty &&
-        completedIds.length == routine.exercises.length;
+        routine.exercises.every(
+          (exercise) => completedIds.contains(exercise.id),
+        );
   }
 
-  bool hasCompletedWorkoutOnDate(DateTime date) {
-    return state.completedWorkoutDays.any(
-      (entry) => _isSameDay(entry.date, date),
+  List<CompletedWorkoutDay> getCompletedWorkoutsForDate(DateTime date) {
+    return state.completedWorkoutDays
+        .where((entry) => _isSameDay(entry.date, date))
+        .toList();
+  }
+
+  /// Records today's workout using only the checked exercises.
+  ///
+  /// Returns false when nothing is checked. Finishing the same routine twice on
+  /// one day updates that day's weights instead of adding a second workout.
+  Future<bool> finishRoutine(Routine routine) async {
+    final List<Exercise> completedExercises = completedExercisesForRoutine(
+      routine,
     );
-  }
 
-  CompletedWorkoutDay? getCompletedWorkoutForDate(DateTime date) {
-    try {
-      return state.completedWorkoutDays.firstWhere(
-        (entry) => _isSameDay(entry.date, date),
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<bool> completeRoutineIfNeeded(Routine routine) async {
-    if (!isRoutineFullyCompleted(routine)) {
+    if (completedExercises.isEmpty) {
       return false;
     }
 
-    final DateTime now = DateTime.now();
-    final DateTime today = DateTime(now.year, now.month, now.day);
-    final bool alreadyCompletedToday = hasCompletedWorkoutOnDate(today);
-
-    if (alreadyCompletedToday) {
-      return false;
-    }
-
-    final List<CompletedWorkoutDay> updatedHistory = [
-      ...state.completedWorkoutDays,
-      CompletedWorkoutDay(
-        date: today,
-        routineId: routine.id,
-        routineName: routine.name,
-      ),
-    ];
+    final DateTime now = _now();
+    final bool alreadyRecordedToday = getCompletedWorkoutsForDate(
+      now,
+    ).any((entry) => entry.routineId == routine.id);
 
     final Map<String, List<ExerciseWeightEntry>> updatedWeightHistory = {
-      ...state.weightHistoryByExercise.map(
-        (key, value) => MapEntry(key, [...value]),
-      ),
+      ...state.weightHistoryByExercise,
     };
 
-    for (final exercise in routine.exercises) {
-      final draft = getDraftForExercise(exercise);
-      final weight = draft.weightKg;
+    for (final exercise in completedExercises) {
+      final double? weight = getDraftForExercise(exercise).weightKg;
 
-      if (weight != null && weight > 0) {
-        final List<ExerciseWeightEntry> currentEntries = [
-          ...(updatedWeightHistory[exercise.id] ?? <ExerciseWeightEntry>[]),
-        ];
-
-        currentEntries.add(
-          ExerciseWeightEntry(
-            date: today,
-            exerciseId: exercise.id,
-            weightKg: weight,
-          ),
-        );
-
-        updatedWeightHistory[exercise.id] = currentEntries;
+      if (weight == null || weight <= 0) {
+        continue;
       }
+
+      updatedWeightHistory[exercise.id] = [
+        ...(updatedWeightHistory[exercise.id] ?? <ExerciseWeightEntry>[]).where(
+          (entry) => !_isSameDay(entry.date, now),
+        ),
+        ExerciseWeightEntry(
+          date: now,
+          exerciseId: exercise.id,
+          weightKg: weight,
+        ),
+      ];
     }
 
     final Map<String, Set<String>> updatedChecks = {
       ...state.completedExerciseIdsByRoutine,
-    };
-    updatedChecks.remove(routine.id);
+    }..remove(routine.id);
 
     state = state.copyWith(
-      completedWorkoutDays: updatedHistory,
+      completedWorkoutDays: [
+        ...state.completedWorkoutDays,
+        if (!alreadyRecordedToday)
+          CompletedWorkoutDay(
+            date: now,
+            routineId: routine.id,
+            routineName: routine.name,
+          ),
+      ],
       completedExerciseIdsByRoutine: updatedChecks,
       weightHistoryByExercise: updatedWeightHistory,
     );

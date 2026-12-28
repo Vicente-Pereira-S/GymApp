@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/utils/weight_format.dart';
 import 'package:gym_app/domain/entities/exercise.dart';
 import 'package:gym_app/features/exercise_detail/presentation/widgets/exercise_header.dart';
 import 'package:gym_app/features/exercise_detail/presentation/widgets/exercise_inputs_row.dart';
@@ -39,7 +40,7 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
     _repsMinController = TextEditingController(text: draft.repsMin.toString());
     _repsMaxController = TextEditingController(text: draft.repsMax.toString());
     _weightController = TextEditingController(
-      text: draft.weightKg?.toString() ?? '',
+      text: draft.weightKg == null ? '' : formatWeight(draft.weightKg!),
     );
     _noteController = TextEditingController(text: draft.permanentNote);
     _noteFocusNode = FocusNode();
@@ -83,6 +84,7 @@ class _ExerciseDetailPageState extends ConsumerState<ExerciseDetailPage> {
           repsMin: parsedRepsMin ?? draft.repsMin,
           repsMax: parsedRepsMax ?? draft.repsMax,
           weightKg: parsedWeight,
+          clearWeight: _weightController.text.trim().isEmpty,
         );
   }
 

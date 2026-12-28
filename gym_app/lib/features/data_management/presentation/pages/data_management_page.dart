@@ -1,17 +1,19 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/app/theme/app_colors.dart';
 import 'package:gym_app/features/data_management/services/backup_service.dart';
+import 'package:gym_app/features/workout_state/providers/workout_state_provider.dart';
 
-class DataManagementPage extends StatefulWidget {
+class DataManagementPage extends ConsumerStatefulWidget {
   const DataManagementPage({super.key});
 
   @override
-  State<DataManagementPage> createState() => _DataManagementPageState();
+  ConsumerState<DataManagementPage> createState() => _DataManagementPageState();
 }
 
-class _DataManagementPageState extends State<DataManagementPage> {
+class _DataManagementPageState extends ConsumerState<DataManagementPage> {
   bool _isLoading = false;
   String _lastAction = 'No backup created in this session.';
 
@@ -94,11 +96,13 @@ class _DataManagementPageState extends State<DataManagementPage> {
         return;
       }
 
+      ref.read(workoutStateProvider.notifier).reload();
+
       setState(() {
-        _lastAction = 'Backup imported successfully. Restart the app.';
+        _lastAction = 'Backup imported successfully.';
       });
 
-      _showMessage('Backup imported. Restart the app.');
+      _showMessage('Backup imported.');
     } catch (_) {
       if (!mounted) {
         return;

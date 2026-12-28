@@ -4,6 +4,9 @@ import 'package:gym_app/domain/entities/exercise_weight_entry.dart';
 
 class WorkoutState {
   final Map<String, Set<String>> completedExerciseIdsByRoutine;
+
+  /// Last time an exercise was checked or unchecked.
+  final DateTime? sessionUpdatedAt;
   final Map<String, ExerciseDraftData> exerciseDrafts;
   final List<CompletedWorkoutDay> completedWorkoutDays;
   final Map<String, List<ExerciseWeightEntry>> weightHistoryByExercise;
@@ -13,6 +16,7 @@ class WorkoutState {
     required this.exerciseDrafts,
     required this.completedWorkoutDays,
     required this.weightHistoryByExercise,
+    this.sessionUpdatedAt,
   });
 
   factory WorkoutState.initial() {
@@ -29,6 +33,7 @@ class WorkoutState {
     Map<String, ExerciseDraftData>? exerciseDrafts,
     List<CompletedWorkoutDay>? completedWorkoutDays,
     Map<String, List<ExerciseWeightEntry>>? weightHistoryByExercise,
+    DateTime? sessionUpdatedAt,
   }) {
     return WorkoutState(
       completedExerciseIdsByRoutine:
@@ -37,11 +42,16 @@ class WorkoutState {
       completedWorkoutDays: completedWorkoutDays ?? this.completedWorkoutDays,
       weightHistoryByExercise:
           weightHistoryByExercise ?? this.weightHistoryByExercise,
+      sessionUpdatedAt: sessionUpdatedAt ?? this.sessionUpdatedAt,
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
+      'completedExerciseIdsByRoutine': completedExerciseIdsByRoutine.map(
+        (routineId, exerciseIds) => MapEntry(routineId, exerciseIds.toList()),
+      ),
+      'sessionUpdatedAt': sessionUpdatedAt?.toIso8601String(),
       'exerciseDrafts': exerciseDrafts.map(
         (exerciseId, draft) => MapEntry(exerciseId, draft.toMap()),
       ),
@@ -58,13 +68,24 @@ class WorkoutState {
   }
 
   factory WorkoutState.fromMap(Map<dynamic, dynamic> map) {
+    final rawCompletedIds =
+        (map['completedExerciseIdsByRoutine'] as Map<dynamic, dynamic>?) ?? {};
+    final rawSessionUpdatedAt = map['sessionUpdatedAt'] as String?;
     final rawDrafts = (map['exerciseDrafts'] as Map<dynamic, dynamic>?) ?? {};
     final rawHistory = (map['completedWorkoutDays'] as List<dynamic>?) ?? [];
     final rawWeightHistory =
         (map['weightHistoryByExercise'] as Map<dynamic, dynamic>?) ?? {};
 
     return WorkoutState(
-      completedExerciseIdsByRoutine: const {},
+      completedExerciseIdsByRoutine: rawCompletedIds.map(
+        (key, value) => MapEntry(
+          key.toString(),
+          (value as List<dynamic>).map((id) => id.toString()).toSet(),
+        ),
+      ),
+      sessionUpdatedAt: rawSessionUpdatedAt == null
+          ? null
+          : DateTime.parse(rawSessionUpdatedAt),
       exerciseDrafts: rawDrafts.map(
         (key, value) => MapEntry(
           key.toString(),

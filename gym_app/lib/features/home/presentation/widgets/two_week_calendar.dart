@@ -103,9 +103,9 @@ class _TwoWeekCalendarState extends ConsumerState<TwoWeekCalendar> {
 
   void _handleDayTap(DateTime date, TapDownDetails details) {
     final workoutNotifier = ref.read(workoutStateProvider.notifier);
-    final completedWorkout = workoutNotifier.getCompletedWorkoutForDate(date);
+    final completedWorkouts = workoutNotifier.getCompletedWorkoutsForDate(date);
 
-    if (completedWorkout == null) {
+    if (completedWorkouts.isEmpty) {
       _removeActiveTooltip();
       return;
     }
@@ -121,12 +121,18 @@ class _TwoWeekCalendarState extends ConsumerState<TwoWeekCalendar> {
 
     final overlay = Overlay.of(context);
 
+    final double screenHeight = MediaQuery.sizeOf(context).height;
+
     final OverlayEntry entry = OverlayEntry(
       builder: (_) {
         return Positioned(
           left: details.globalPosition.dx - 50,
-          top: details.globalPosition.dy - 62,
-          child: DayTooltip(text: completedWorkout.routineName),
+          bottom: screenHeight - details.globalPosition.dy + 17,
+          child: DayTooltip(
+            text: completedWorkouts
+                .map((workout) => workout.routineName)
+                .join('\n'),
+          ),
         );
       },
     );

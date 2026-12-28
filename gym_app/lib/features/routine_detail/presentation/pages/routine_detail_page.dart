@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/app/theme/app_colors.dart';
+import 'package:gym_app/core/utils/weight_format.dart';
 import 'package:gym_app/domain/entities/exercise.dart';
 import 'package:gym_app/domain/entities/routine.dart';
 import 'package:gym_app/features/exercise_detail/presentation/pages/exercise_detail_page.dart';
@@ -21,10 +22,66 @@ class RoutineDetailPage extends ConsumerWidget {
     );
   }
 
-  String _workoutDataText(dynamic workoutNotifier, Exercise exercise) {
+  String _workoutDataText(
+    WorkoutStateNotifier workoutNotifier,
+    Exercise exercise,
+  ) {
     final draft = workoutNotifier.getDraftForExercise(exercise);
 
-    return '${draft.sets} x ${draft.repsMin}-${draft.repsMax} reps';
+    final String setsAndReps =
+        '${draft.sets} x ${draft.repsMin}-${draft.repsMax} reps';
+    final double? weightKg = draft.weightKg;
+
+    if (weightKg == null || weightKg <= 0) {
+      return setsAndReps;
+    }
+
+    return '$setsAndReps · ${formatWeight(weightKg)} kg';
+  }
+
+  Future<void> _finishRoutine(BuildContext context, WidgetRef ref) async {
+    final bool finished = await ref
+        .read(workoutStateProvider.notifier)
+        .finishRoutine(routine);
+
+    if (finished && context.mounted) {
+      await _handleRoutineCompleted(context, ref);
+    }
+  }
+
+  Future<void> _confirmFinish(
+    BuildContext context,
+    WidgetRef ref,
+    int pendingCount,
+  ) async {
+    final String pendingText = pendingCount == 1
+        ? '1 exercise is still pending.'
+        : '$pendingCount exercises are still pending.';
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: const Text('Finish workout?'),
+          content: Text('$pendingText Only completed exercises will be saved.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Finish'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && context.mounted) {
+      await _finishRoutine(context, ref);
+    }
   }
 
   Future<void> _handleRoutineCompleted(
@@ -37,7 +94,7 @@ class RoutineDetailPage extends ConsumerWidget {
       context: context,
       barrierDismissible: false,
       builder: (_) {
-        return const _RoutineCompletedDialog();
+        return const PopScope(canPop: false, child: _RoutineCompletedDialog());
       },
     );
 
@@ -47,8 +104,8 @@ class RoutineDetailPage extends ConsumerWidget {
       return;
     }
 
-    Navigator.of(context).pop(); // close dialog
-    Navigator.of(context).pop(); // back to home
+    // Closes the dialog and goes back to home.
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override
@@ -98,23 +155,19 @@ class RoutineDetailPage extends ConsumerWidget {
                                         _openExerciseDetail(context, exercise);
                                       },
                                       onChanged: (_) async {
-                                        workoutNotifier.setExerciseCompleted(
-                                          routineId: routine.id,
-                                          exerciseId: exercise.id,
-                                          isCompleted: true,
-                                        );
+                                        await workoutNotifier
+                                            .setExerciseCompleted(
+                                              routineId: routine.id,
+                                              exerciseId: exercise.id,
+                                              isCompleted: true,
+                                            );
 
-                                        final bool completed =
-                                            await workoutNotifier
-                                                .completeRoutineIfNeeded(
+                                        if (context.mounted &&
+                                            workoutNotifier
+                                                .isRoutineFullyCompleted(
                                                   routine,
-                                                );
-
-                                        if (completed && context.mounted) {
-                                          await _handleRoutineCompleted(
-                                            context,
-                                            ref,
-                                          );
+                                                )) {
+                                          await _finishRoutine(context, ref);
                                         }
                                       },
                                     ),
@@ -158,6 +211,21 @@ class RoutineDetailPage extends ConsumerWidget {
                                 .toList(),
                           ),
                   ),
+                  if (completedExercises.isNotEmpty &&
+                      pendingExercises.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 48,
+                      child: OutlinedButton(
+                        onPressed: () => _confirmFinish(
+                          context,
+                          ref,
+                          pendingExercises.length,
+                        ),
+                        child: const Text('Finish workout'),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -6,6 +6,7 @@ import 'package:gym_app/domain/entities/routine.dart';
 import 'package:gym_app/features/home/presentation/widgets/recommended_routine_banner.dart';
 import 'package:gym_app/features/home/presentation/widgets/routine_card.dart';
 import 'package:gym_app/features/home/presentation/widgets/two_week_calendar.dart';
+import 'package:gym_app/features/home/utils/two_week_dates.dart';
 import 'package:gym_app/features/routine_detail/presentation/pages/routine_detail_page.dart';
 import 'package:gym_app/features/workout_state/providers/workout_state_provider.dart';
 import 'package:gym_app/features/data_management/presentation/pages/data_management_page.dart';
@@ -54,7 +55,7 @@ class HomePage extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           children: [
             TwoWeekCalendar(
-              visibleDates: _buildTwoWeekDates(),
+              visibleDates: buildTwoWeekDates(DateTime.now()),
               completedDays: completedDays,
             ),
             const SizedBox(height: 16),
@@ -79,6 +80,7 @@ class HomePage extends ConsumerWidget {
                   routineName: routine.name,
                   isRecommended: routine.id == recommendedRoutine.id,
                   onTap: () {
+                    workoutNotifier.discardStaleSession();
                     Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => RoutineDetailPage(routine: routine),
@@ -91,29 +93,6 @@ class HomePage extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-
-  List<DateTime> _buildTwoWeekDates() {
-    final DateTime today = DateTime.now();
-    final DateTime normalizedToday = DateTime(
-      today.year,
-      today.month,
-      today.day,
-    );
-
-    final int daysFromMonday = normalizedToday.weekday - DateTime.monday;
-    final DateTime startOfCurrentWeek = normalizedToday.subtract(
-      Duration(days: daysFromMonday),
-    );
-
-    final DateTime startOfTwoWeekBlock = startOfCurrentWeek.subtract(
-      const Duration(days: 7),
-    );
-
-    return List.generate(
-      14,
-      (index) => startOfTwoWeekBlock.add(Duration(days: index)),
     );
   }
 }

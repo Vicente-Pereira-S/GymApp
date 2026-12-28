@@ -19,12 +19,13 @@ class ExerciseDraftData {
     int? repsMax,
     double? weightKg,
     String? permanentNote,
+    bool clearWeight = false,
   }) {
     return ExerciseDraftData(
       sets: sets ?? this.sets,
       repsMin: repsMin ?? this.repsMin,
       repsMax: repsMax ?? this.repsMax,
-      weightKg: weightKg ?? this.weightKg,
+      weightKg: clearWeight ? null : weightKg ?? this.weightKg,
       permanentNote: permanentNote ?? this.permanentNote,
     );
   }

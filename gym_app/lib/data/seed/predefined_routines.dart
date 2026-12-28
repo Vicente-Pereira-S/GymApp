@@ -2,6 +2,12 @@ import 'package:gym_app/domain/entities/exercise.dart';
 import 'package:gym_app/domain/entities/routine.dart';
 
 /*
+IMPORTANTE: el peso, la nota y el historial se guardan según el id del ejercicio.
+- Un ejercicio nuevo lleva siempre un id nuevo, nunca uno que ya se haya usado
+  (aunque ese ejercicio ya no esté en la rutina), o heredará sus datos.
+- Un ejercicio que solo cambia de lugar mantiene su id.
+- Ids retirados: legs_1_ex_2 (Prensa 45º), pull_2_ex_2 (Curl Bayesian).
+
 OrderIndex no hace ninguna función, en un futuro
 quiero mostrar la lista de ejercicios ordenadas por el index, actualmente se muestran por el
 orden en el que estan hardcodeadas aquí
@@ -194,7 +200,7 @@ class PredefinedRoutines {
           orderIndex: 0,
         ),
         Exercise(
-          id: 'legs_1_ex_2',
+          id: 'legs_1_ex_10',
           routineId: 'legs_1',
           name: 'Sentadilla hack',
           assetPath: '',
@@ -373,7 +379,7 @@ class PredefinedRoutines {
           orderIndex: 3,
         ),
         Exercise(
-          id: 'pull_2_ex_2',
+          id: 'pull_2_ex_10',
           routineId: 'pull_2',
           name: 'Curl martillo con mancuernas',
           assetPath: '',
